@@ -11,6 +11,8 @@ describe('phone APK must not launch CarAppActivity', () => {
     );
     assert.ok(plugin.includes("'tools:node': 'remove'"));
     assert.ok(plugin.includes('androidx.car.app.activity.CarAppActivity'));
+    assert.ok(plugin.includes('android.hardware.type.automotive'));
+    assert.ok(plugin.includes("'tools:node': 'remove'"));
     assert.ok(
       !plugin.includes(
         "category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }]",

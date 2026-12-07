@@ -127,6 +127,23 @@ function withAndroidAutoManifest(config) {
     first.$['tools:overrideLibrary'] = libs.join(',');
     manifest['uses-sdk'] = [first, ...sdkNodes.slice(1)];
 
+    // app-automotive merges this feature. Play rejects a phone bundle that
+    // also declares projected Android Auto (gms.car.application).
+    const features = manifest['uses-feature'] ?? [];
+    const featureName = 'android.hardware.type.automotive';
+    const existingFeature = features.find((f) => f?.$?.['android:name'] === featureName);
+    if (existingFeature) {
+      existingFeature.$['tools:node'] = 'remove';
+    } else {
+      features.push({
+        $: {
+          'android:name': featureName,
+          'tools:node': 'remove',
+        },
+      });
+    }
+    manifest['uses-feature'] = features;
+
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(cfg.modResults);
 
     upsertMeta(app, 'com.google.android.gms.car.application', {
