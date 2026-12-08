@@ -17,6 +17,7 @@ public class ApkInstallPackage implements ReactPackage {
   public List<NativeModule> createNativeModules(@NonNull ReactApplicationContext reactContext) {
     List<NativeModule> modules = new ArrayList<>();
     modules.add(new ApkInstallModule(reactContext));
+    modules.add(new PlayUpdateModule(reactContext));
     return modules;
   }
 

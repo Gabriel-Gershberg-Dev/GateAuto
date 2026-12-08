@@ -246,4 +246,7 @@ export async function saveGateLists(lists: GateList[]): Promise<void> {
   await hydrateUserScope();
   const clean = normalizeGateLists(lists);
   await AsyncStorage.setItem(listsKey(), JSON.stringify(clean));
+  void import('./accountSync')
+    .then((m) => m.scheduleCloudPush())
+    .catch(() => undefined);
 }

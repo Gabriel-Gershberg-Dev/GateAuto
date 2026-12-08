@@ -57,6 +57,25 @@ public class ApkInstallModule extends ReactContextBaseJavaModule {
   }
 
   @ReactMethod
+  public void getInstallerPackageName(Promise promise) {
+    try {
+      Context ctx = getReactApplicationContext();
+      String installer;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        installer =
+          ctx.getPackageManager()
+            .getInstallSourceInfo(ctx.getPackageName())
+            .getInstallingPackageName();
+      } else {
+        installer = ctx.getPackageManager().getInstallerPackageName(ctx.getPackageName());
+      }
+      promise.resolve(installer == null ? "" : installer);
+    } catch (Exception e) {
+      promise.reject("INSTALLER", e);
+    }
+  }
+
+  @ReactMethod
   public void getInstalledVersionName(Promise promise) {
     try {
       String name = packageInfo().versionName;

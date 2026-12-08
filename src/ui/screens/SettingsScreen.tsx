@@ -27,7 +27,10 @@ import {
 import { tryStopGeofencing, trySyncGeofences } from '../../integrations/optionalNative';
 import { goToGateSystems } from '../../navigation/hubNavigation';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
-import { checkAppUpdate } from '../../updates/checkUpdate';
+import {
+  checkAppUpdate,
+  isInstalledFromPlayStore,
+} from '../../updates/checkUpdate';
 import { formatAutoOpenLog, readAutoOpenLog } from '../../telemetry/autoOpenLog';
 import { saveNativeAutoOpenLogFile } from '../../platform/keepAliveAlarm';
 import {
@@ -108,6 +111,7 @@ export function SettingsScreen({ navigation }: Props) {
         | undefined
     )?.androidVersionCode ??
     '';
+  const [fromPlay, setFromPlay] = useState(false);
   const [installedLabel, setInstalledLabel] = useState(
     versionCode ? `${versionName} (${versionCode})` : versionName,
   );
@@ -126,6 +130,16 @@ export function SettingsScreen({ navigation }: Props) {
       cancelled = true;
     };
   }, [versionCode, versionName]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void isInstalledFromPlayStore().then((play) => {
+      if (!cancelled) setFromPlay(play);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -295,7 +309,11 @@ export function SettingsScreen({ navigation }: Props) {
             <SettingsRow
               icon={<IconDownload color={colors.primary} />}
               label={t('settings.checkUpdate')}
-              detail={t('settings.checkUpdateDetail')}
+              detail={t(
+                fromPlay
+                  ? 'settings.checkUpdatePlayDetail'
+                  : 'settings.checkUpdateDetail',
+              )}
               onPress={() => void checkAppUpdate('settings')}
               colors={colors}
             />
@@ -312,7 +330,11 @@ export function SettingsScreen({ navigation }: Props) {
             <SettingsRow
               icon={<IconDownload color={colors.primary} />}
               label={t('settings.checkBetaUpdate')}
-              detail={t('settings.checkBetaUpdateDetail')}
+              detail={t(
+                fromPlay
+                  ? 'settings.checkUpdatePlayDetail'
+                  : 'settings.checkBetaUpdateDetail',
+              )}
               onPress={() => void checkAppUpdate('beta')}
               colors={colors}
             />

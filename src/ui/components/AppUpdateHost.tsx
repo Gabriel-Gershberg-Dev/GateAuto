@@ -8,6 +8,7 @@ import {
   beginDownloadAndInstall,
   checkAppUpdate,
   dismissLaunchUpdatePrompt,
+  openPlayStoreListing,
   requestInstallPermission,
   subscribeUpdateUi,
   type UpdateOffer,
@@ -65,6 +66,16 @@ export function AppUpdateHost() {
         return;
       }
       setChecking(false);
+      if (event.kind === 'play-store') {
+        setOffer(null);
+        void openPlayStoreListing().catch(() => {
+          setInfo({
+            title: t('update.failedTitle'),
+            message: t('update.playStoreFailed'),
+          });
+        });
+        return;
+      }
       if (event.kind === 'offer') {
         setOffer(event.offer);
         return;
@@ -91,7 +102,7 @@ export function AppUpdateHost() {
     if (!ready || Platform.OS !== 'android') return;
     void checkAppUpdate('enter');
     const onChange = (next: AppStateStatus) => {
-      if (next === 'active') void checkAppUpdate('enter');
+      if (next === 'active') void checkAppUpdate('launch');
     };
     const sub = AppState.addEventListener('change', onChange);
     return () => sub.remove();

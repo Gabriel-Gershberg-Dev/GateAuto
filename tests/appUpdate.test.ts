@@ -8,11 +8,20 @@ import {
   parseRemoteUpdateConfig,
   parseVersionCode,
   readRemoteConfigEntries,
+  isPlayStoreInstall,
   shouldOfferUpdate,
 } from '../src/updates/updateLogic';
 import { shouldPostUpdateNotice } from '../src/updates/updateNoticeLogic';
 
 describe('sideload Remote Config update', () => {
+  it('treats only the Play Store as a Play install', () => {
+    assert.equal(isPlayStoreInstall('com.android.vending'), true);
+    assert.equal(isPlayStoreInstall(''), false);
+    assert.equal(isPlayStoreInstall(null), false);
+    assert.equal(isPlayStoreInstall('com.android.shell'), false);
+    assert.equal(isPlayStoreInstall('com.google.android.packageinstaller'), false);
+  });
+
   it('offers only when remote versionCode is higher and apk_url is HTTPS', () => {
     const remote = parseRemoteUpdateConfig({
       latest_version_code: '3',

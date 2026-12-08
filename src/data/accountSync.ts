@@ -3,6 +3,7 @@ import { isRealFirebaseAccount } from '../share/inviteLogic';
 import { applyCloudVaultToLocal, recoverOwnerVaultOnDevice } from './vaultRecover';
 import { currentCloudUid, pullCloudVault, pushCloudVault } from './cloudVault';
 import { loadGates } from './gatesStore';
+import { loadGateLists } from './gateLists';
 import { listSystems, syncNativeFromSystems } from './palgateSystems';
 
 let cloudPushPaused = 0;
@@ -21,8 +22,12 @@ export function resumeCloudPush(): void {
 }
 
 async function pushLocalVaultToCloud(uid: string): Promise<void> {
-  const [gates, systems] = await Promise.all([loadGates(), listSystems()]);
-  await pushCloudVault(uid, { gates, systems });
+  const [gates, systems, lists] = await Promise.all([
+    loadGates(),
+    listSystems(),
+    loadGateLists(),
+  ]);
+  await pushCloudVault(uid, { gates, systems, lists });
 }
 
 export function scheduleCloudPush(): void {
@@ -59,11 +64,14 @@ export async function hydrateSignedInAccount(user: User): Promise<void> {
     try {
       cloud = await pullCloudVault(user.uid);
     } catch {
-      cloud = { gates: [], systems: [] };
+      cloud = { gates: [], systems: [], lists: [] };
     }
 
-    if (cloud.gates.length > 0 || cloud.systems.length > 0) {
+    if (cloud.gates.length > 0 || cloud.systems.length > 0 || cloud.lists.length > 0) {
       await applyCloudVaultToLocal(cloud);
+      if (cloud.lists.length === 0 && (await loadGateLists()).length > 0) {
+        await pushLocalVaultToCloud(user.uid).catch(() => undefined);
+      }
     } else {
       await recoverOwnerVaultOnDevice({
         isRealAccount: true,

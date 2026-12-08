@@ -66,6 +66,11 @@ service cloud.firestore {
     //   createdAt, updatedAt — no PalGate tokens. Shared-in systems store
     //   the invite device-id allowlist; linked QR systems use null.
     //
+    // Collection: users/{uid}/gateLists
+    // Document ID: list id
+    // Fields: name (string <=80), gateIds (1-24 ids), expanded, sortIndex,
+    //   createdAt, updatedAt. Home-screen groups. Owner Google/email only.
+    //
     // Collection: users/{uid}/secrets
     // Document ID: same as systemId
     // Fields: sessionToken, phoneNumber, tokenType, createdAt, updatedAt
@@ -247,6 +252,17 @@ service cloud.firestore {
         (ids.size() < 24 || isValidAllowedDeviceId(ids[23]));
     }
 
+    function isValidUserGateList(data) {
+      return data.keys().hasOnly(['name', 'gateIds', 'expanded', 'sortIndex', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() <= 80 &&
+        data.gateIds is list && data.gateIds.size() >= 1 && data.gateIds.size() <= 24 &&
+        isValidAllowedDeviceIdList(data.gateIds) &&
+        data.expanded is bool &&
+        data.sortIndex is number && data.sortIndex >= 0 && data.sortIndex <= 63 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidUserSystem(data) {
       return data.keys().hasOnly(['label', 'origin', 'allowedDeviceIds', 'createdAt', 'updatedAt']) &&
         data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
@@ -385,6 +401,19 @@ service cloud.firestore {
           isRecentTimestamp(request.resource.data.updatedAt);
         allow update: if isOwner(userId) && isSharingAccount() &&
           isValidUserSystem(request.resource.data) &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          isRecentTimestamp(request.resource.data.updatedAt);
+        allow delete: if isOwner(userId);
+      }
+
+      match /gateLists/{listId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isSharingAccount() &&
+          isValidUserGateList(request.resource.data) &&
+          isRecentTimestamp(request.resource.data.createdAt) &&
+          isRecentTimestamp(request.resource.data.updatedAt);
+        allow update: if isOwner(userId) && isSharingAccount() &&
+          isValidUserGateList(request.resource.data) &&
           request.resource.data.createdAt == resource.data.createdAt &&
           isRecentTimestamp(request.resource.data.updatedAt);
         allow delete: if isOwner(userId);

@@ -6,6 +6,7 @@ const {
   AndroidConfig,
   createRunOncePlugin,
   withAndroidManifest,
+  withAppBuildGradle,
   withDangerousMod,
   withMainApplication,
 } = require('@expo/config-plugins');
@@ -18,6 +19,7 @@ const JAVA_FILES = [
   'ApkFileProvider.java',
   'ApkInstallModule.java',
   'ApkInstallPackage.java',
+  'PlayUpdateModule.java',
 ];
 
 function withApkInstallSources(config) {
@@ -90,6 +92,27 @@ function withApkInstallManifest(config) {
         ),
       ),
     );
+    const hasMarket = queries.some((q) =>
+      (q.package ?? []).some(
+        (pkg) => pkg?.$?.['android:name'] === 'com.android.vending',
+      ) ||
+      (q.intent ?? []).some((intent) =>
+        (intent.data ?? []).some((d) => d?.$?.['android:scheme'] === 'market'),
+      ),
+    );
+    if (!hasMarket) {
+      queries.push({
+        package: [{ $: { 'android:name': 'com.android.vending' } }],
+      });
+      queries.push({
+        intent: [
+          {
+            action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }],
+            data: [{ $: { 'android:scheme': 'market' } }],
+          },
+        ],
+      });
+    }
     if (!hasApkView) {
       queries.push({
         intent: [
@@ -148,7 +171,20 @@ function withApkInstallPackage(config) {
   });
 }
 
+function withPlayUpdateDependency(config) {
+  return withAppBuildGradle(config, (cfg) => {
+    if (!cfg.modResults.contents.includes('com.google.android.play:app-update')) {
+      cfg.modResults.contents = cfg.modResults.contents.replace(
+        /dependencies\s*\{/,
+        'dependencies {\n    implementation("com.google.android.play:app-update:2.1.0")',
+      );
+    }
+    return cfg;
+  });
+}
+
 function withApkInstall(config) {
+  config = withPlayUpdateDependency(config);
   config = AndroidConfig.Permissions.withPermissions(config, [
     'android.permission.REQUEST_INSTALL_PACKAGES',
     'android.permission.INTERNET',

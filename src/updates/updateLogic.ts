@@ -1,5 +1,12 @@
 export type UpdateChannel = 'production' | 'beta';
 
+/** Play Store, including internal testing. Sideload installs have no installer or another one. */
+export const PLAY_STORE_INSTALLER = 'com.android.vending';
+
+export function isPlayStoreInstall(installerPackage: string | null | undefined): boolean {
+  return String(installerPackage ?? '').trim() === PLAY_STORE_INSTALLER;
+}
+
 export type RemoteUpdateConfig = {
   latestVersionCode: number;
   latestVersionName: string;

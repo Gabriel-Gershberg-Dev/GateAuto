@@ -213,9 +213,19 @@ export async function recoverOwnerVaultOnDevice(input: {
 export async function applyCloudVaultToLocal(input: {
   gates: GateConfig[];
   systems: import('./palgateSystems').PalGateSystem[];
+  lists?: import('./gateLists').GateList[];
 }): Promise<void> {
   if (input.systems.length > 0) {
     await restoreSystems(input.systems);
   }
-  await saveGates(input.gates);
+  if (input.gates.length > 0 || input.systems.length > 0) {
+    await saveGates(input.gates);
+  }
+  if (input.lists && input.lists.length > 0) {
+    const { pruneMissingGates, saveGateLists } = await import('./gateLists');
+    const liveIds = input.gates.length > 0 ? input.gates.map((gate) => gate.id) : [];
+    const lists =
+      liveIds.length > 0 ? pruneMissingGates(input.lists, liveIds) : input.lists;
+    await saveGateLists(lists);
+  }
 }

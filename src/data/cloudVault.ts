@@ -11,12 +11,14 @@ import type { User } from 'firebase/auth';
 import { auth, db } from '../firebase/app';
 import { isRealFirebaseAccount } from '../share/inviteLogic';
 import { displayGateName, type GateConfig } from './gatesStore';
+import { normalizeGateLists, type GateList } from './gateLists';
 import type { PalGateCredentials } from '../palgate/types';
 import type { PalGateSystem, PalGateSystemMeta } from './palgateSystems';
 import { normalizeAllowedDeviceIds } from './sharedCatalog';
 
 export const CLOUD_MAX_GATES = 24;
 export const CLOUD_MAX_SYSTEMS = 8;
+export const CLOUD_MAX_LISTS = 24;
 
 function providersOf(user: User): string[] {
   return user.providerData.map((p) => p.providerId);
@@ -151,16 +153,43 @@ export function gateFromCloud(id: string, data: DocumentData): GateConfig {
   };
 }
 
+export function gateListToCloud(list: GateList, sortIndex: number): Record<string, unknown> {
+  return {
+    name: clip(list.name, 80),
+    gateIds: list.gateIds.slice(0, CLOUD_MAX_GATES).map((id) => clip(cloudDocId(id), 120)),
+    expanded: list.expanded !== false,
+    sortIndex: Math.min(63, Math.max(0, Math.round(sortIndex))),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+export function gateListFromCloud(id: string, data: DocumentData): GateList | null {
+  const gateIds = Array.isArray(data.gateIds)
+    ? data.gateIds.map((item) => String(item ?? '').trim()).filter(Boolean)
+    : [];
+  const [list] = normalizeGateLists([
+    {
+      id,
+      name: typeof data.name === 'string' ? data.name : '',
+      gateIds,
+      expanded: data.expanded !== false,
+    },
+  ]);
+  return list ?? null;
+}
+
 export type CloudVault = {
   gates: GateConfig[];
   systems: PalGateSystem[];
+  lists: GateList[];
 };
 
 export async function pullCloudVault(uid: string): Promise<CloudVault> {
-  const [gateSnap, sysSnap, secretSnap] = await Promise.all([
+  const [gateSnap, sysSnap, secretSnap, listSnap] = await Promise.all([
     getDocs(collection(db, 'users', uid, 'gates')),
     getDocs(collection(db, 'users', uid, 'systems')),
     getDocs(collection(db, 'users', uid, 'secrets')),
+    getDocs(collection(db, 'users', uid, 'gateLists')),
   ]);
 
   const gates = gateSnap.docs
@@ -201,24 +230,38 @@ export async function pullCloudVault(uid: string): Promise<CloudVault> {
     systems.push({ ...meta, credentials });
   }
 
-  return { gates, systems };
+  const lists = normalizeGateLists(
+    listSnap.docs
+      .map((d) => ({
+        sort: Number(d.data().sortIndex) || 0,
+        list: gateListFromCloud(d.id, d.data()),
+      }))
+      .sort((a, b) => a.sort - b.sort)
+      .map((row) => row.list)
+      .filter((list): list is GateList => list != null),
+  );
+
+  return { gates, systems, lists };
 }
 
 export async function pushCloudVault(
   uid: string,
-  vault: { gates: GateConfig[]; systems: PalGateSystem[] },
+  vault: { gates: GateConfig[]; systems: PalGateSystem[]; lists?: GateList[] },
 ): Promise<void> {
   const gates = vault.gates.slice(0, CLOUD_MAX_GATES);
   const systems = vault.systems.slice(0, CLOUD_MAX_SYSTEMS);
-  const [gateSnap, sysSnap, secretSnap] = await Promise.all([
+  const lists = normalizeGateLists(vault.lists ?? []).slice(0, CLOUD_MAX_LISTS);
+  const [gateSnap, sysSnap, secretSnap, listSnap] = await Promise.all([
     getDocs(collection(db, 'users', uid, 'gates')),
     getDocs(collection(db, 'users', uid, 'systems')),
     getDocs(collection(db, 'users', uid, 'secrets')),
+    getDocs(collection(db, 'users', uid, 'gateLists')),
   ]);
 
   const batch = writeBatch(db);
   const keepGates = new Set(gates.map((g) => cloudDocId(g.id)));
   const keepSystems = new Set(systems.map((s) => cloudDocId(s.id)));
+  const keepLists = new Set(lists.map((list) => cloudDocId(list.id)));
 
   gates.forEach((gate, index) => {
     const id = cloudDocId(gate.id);
@@ -264,6 +307,18 @@ export async function pushCloudVault(
   }
   for (const d of secretSnap.docs) {
     if (!keepSystems.has(d.id)) batch.delete(d.ref);
+  }
+
+  lists.forEach((list, index) => {
+    const id = cloudDocId(list.id);
+    const ref = doc(db, 'users', uid, 'gateLists', id);
+    const existing = listSnap.docs.some((d) => d.id === id);
+    const payload = gateListToCloud(list, index);
+    if (!existing) payload.createdAt = serverTimestamp();
+    batch.set(ref, payload, { merge: true });
+  });
+  for (const d of listSnap.docs) {
+    if (!keepLists.has(d.id)) batch.delete(d.ref);
   }
 
   await batch.commit();

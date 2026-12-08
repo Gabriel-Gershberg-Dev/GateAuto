@@ -131,6 +131,7 @@ copyDirFiles(
     'ApkFileProvider.java',
     'ApkInstallModule.java',
     'ApkInstallPackage.java',
+    'PlayUpdateModule.java',
   ],
 );
 

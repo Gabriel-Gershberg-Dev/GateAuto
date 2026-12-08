@@ -1,6 +1,6 @@
 {
   "name": "gateauto",
-  "version": "1.0.84",
+  "version": "1.0.87",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

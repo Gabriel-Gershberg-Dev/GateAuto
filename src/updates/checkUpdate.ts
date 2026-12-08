@@ -1,17 +1,21 @@
 import Constants from 'expo-constants';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import {
   canRequestPackageInstalls,
   downloadAndInstallApk,
   getInstalledVersionCode,
+  getInstallerPackageName,
   hasApkInstaller,
   openInstallPermissionSettings,
+  resumePlayInAppUpdate,
+  startPlayInAppUpdate,
 } from './apkInstall';
 import { fetchRemoteUpdateConfig } from './remoteConfig';
 import { loadDevOptionsUnlocked } from './devUnlock';
 import { notifyUpdateAvailable } from './updateNotice';
 import {
   isIntegerVersionCode,
+  isPlayStoreInstall,
   parseVersionCode,
   REMOTE_UPDATE_DEFAULTS,
   shouldOfferUpdate,
@@ -36,6 +40,7 @@ export type UpdateUiEvent =
       versionName: string;
       channel: UpdateChannel;
     }
+  | { kind: 'play-store' }
   | { kind: 'error'; message: string };
 
 type Listener = (event: UpdateUiEvent) => void;
@@ -104,6 +109,23 @@ export async function readInstalledVersionCode(): Promise<number> {
   return code;
 }
 
+export async function isInstalledFromPlayStore(): Promise<boolean> {
+  return isPlayStoreInstall(await getInstallerPackageName());
+}
+
+function playPackageId(): string {
+  return Constants.expoConfig?.android?.package || 'com.gateauto.app';
+}
+
+/** Play listing for this app. Used when Play installed the copy, including internal testing. */
+export async function openPlayStoreListing(): Promise<void> {
+  const id = playPackageId();
+  const market = `market://details?id=${id}`;
+  const web = `https://play.google.com/store/apps/details?id=${id}`;
+  const canMarket = await Linking.canOpenURL(market).catch(() => false);
+  await Linking.openURL(canMarket ? market : web);
+}
+
 export async function checkAppUpdate(
   reason: 'enter' | 'launch' | 'settings' | 'beta',
 ): Promise<void> {
@@ -111,6 +133,18 @@ export async function checkAppUpdate(
   const isEnter = reason === 'enter' || reason === 'launch';
   const isManual = reason === 'settings' || reason === 'beta';
   if (reason === 'beta' && !(await loadDevOptionsUnlocked())) {
+    return;
+  }
+  if (await isInstalledFromPlayStore()) {
+    if (reason === 'launch') {
+      await resumePlayInAppUpdate();
+      return;
+    }
+    const play = await startPlayInAppUpdate();
+    if (isEnter) return;
+    if (play === 'unavailable' || play === 'failed' || play === 'no-activity') {
+      emit({ kind: 'play-store' });
+    }
     return;
   }
   if (isManual) emit({ kind: 'checking', channel });
@@ -167,6 +201,10 @@ export async function checkAppUpdate(
 }
 
 export async function beginDownloadAndInstall(apkUrl: string): Promise<void> {
+  if (await isInstalledFromPlayStore()) {
+    await openPlayStoreListing();
+    return;
+  }
   if (!hasApkInstaller()) {
     throw new Error('APK installer is not in this build.');
   }
