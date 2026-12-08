@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Void cockpit. Host still owns the true AA wallpaper. -->
-    <color name="car_surface">#020809</color>
-    <color name="car_surface_elevated">#071112</color>
-    <!-- Phosphor cyan — glass-edge highlight, not flat teal. -->
-    <color name="car_primary">#3EE8D4</color>
-    <color name="car_primary_dark">#A8FFF6</color>
-    <color name="car_secondary">#071112</color>
-    <color name="car_secondary_dark">#020809</color>
+    <!-- GateAuto ink and cabin teal. Host still owns the true AA wallpaper. -->
+    <color name="car_surface">#050808</color>
+    <color name="car_surface_elevated">#1C2628</color>
+    <color name="car_primary">#3AA99C</color>
+    <color name="car_primary_dark">#6EDDB8</color>
+    <color name="car_secondary">#14302E</color>
+    <color name="car_secondary_dark">#0D3D42</color>
 </resources>

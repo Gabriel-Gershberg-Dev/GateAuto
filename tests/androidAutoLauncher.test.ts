@@ -55,3 +55,62 @@ describe('phone APK must not launch CarAppActivity', () => {
     assert.ok(!java.includes('getLaunchIntentForPackage('));
   });
 });
+
+describe('Android Auto HUD & unified hidden gates list', () => {
+  const carFiles = [
+    'GateAutoCarAppService.java',
+    'GateAutoCarSession.java',
+    'GateAutoCarScreen.java',
+    'CarHudArtwork.java',
+    'CarGateModel.java',
+    'CarHiddenGatesScreen.java',
+  ];
+
+  it('registers every Android Auto Java file in plugin and copy script', () => {
+    const plugin = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'platform', 'withAndroidAuto.js'),
+      'utf8',
+    );
+    const copyScript = fs.readFileSync(
+      path.join(process.cwd(), 'scripts', 'copy-native-java.mjs'),
+      'utf8',
+    );
+    for (const file of carFiles) {
+      const srcPath = path.join(process.cwd(), 'src', 'platform', 'android-auto', file);
+      assert.ok(fs.existsSync(srcPath), `missing ${file}`);
+      assert.ok(plugin.includes(`'${file}'`), `withAndroidAuto.js missing ${file}`);
+      assert.ok(copyScript.includes(`'${file}'`), `copy-native-java.mjs missing ${file}`);
+    }
+  });
+
+  it('persists hidden gate IDs in KeepAlivePrefs', () => {
+    const prefs = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'platform', 'android-keepalive', 'KeepAlivePrefs.java'),
+      'utf8',
+    );
+    assert.ok(prefs.includes('KEY_CAR_HIDDEN_GATES'));
+    assert.ok(prefs.includes('carHiddenGateIds('));
+    assert.ok(prefs.includes('hideCarGates('));
+    assert.ok(prefs.includes('unhideCarGates('));
+    assert.ok(prefs.includes('clearCarHiddenGates('));
+  });
+
+  it('keeps gate icon visible while opening, removes auto toggle, and merges hidden list', () => {
+    const home = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'platform', 'android-auto', 'GateAutoCarScreen.java'),
+      'utf8',
+    );
+    const hidden = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'platform', 'android-auto', 'CarHiddenGatesScreen.java'),
+      'utf8',
+    );
+    assert.ok(!home.includes('.setLoading(true)'));
+    assert.ok(!home.includes('"Auto on"'));
+    assert.ok(!home.includes('onToggleAutoOpen'));
+    assert.ok(home.includes('CarHiddenGatesScreen'));
+    assert.ok(home.includes('CardStyle.OPENING'));
+    assert.ok(hidden.includes('SectionedItemList'));
+    assert.ok(hidden.includes('setToggle('));
+    assert.ok(hidden.includes('clearCarHiddenGates('));
+  });
+});

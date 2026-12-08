@@ -7,7 +7,9 @@ import android.location.Location;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -27,6 +29,8 @@ public final class KeepAlivePrefs {
   private static final String KEY_WALKING_LEVEL = "walkingLevel";
   /** Android Auto home layout. Default false = grid. */
   private static final String KEY_CAR_LIST_LAYOUT = "carListLayout";
+  /** Android Auto hidden gate IDs stored as a JSON array of strings. */
+  private static final String KEY_CAR_HIDDEN_GATES = "carHiddenGateIds";
   /** In-app language (en/he/ru) so the widget matches JS, not only the system. */
   private static final String KEY_APP_LANG = "appLang";
   private static final String KEY_WIDGET_LAST_CLOSEST = "widgetLastClosest";
@@ -169,6 +173,65 @@ public final class KeepAlivePrefs {
 
   public static void setCarListLayout(Context context, boolean list) {
     prefs(context).edit().putBoolean(KEY_CAR_LIST_LAYOUT, list).commit();
+  }
+
+  public static Set<String> carHiddenGateIds(Context context) {
+    Set<String> out = new LinkedHashSet<>();
+    if (context == null) return out;
+    String raw = prefs(context).getString(KEY_CAR_HIDDEN_GATES, "[]");
+    if (raw == null || raw.trim().isEmpty()) return out;
+    try {
+      JSONArray arr = new JSONArray(raw);
+      for (int i = 0; i < arr.length(); i++) {
+        String id = arr.optString(i, "").trim();
+        if (!id.isEmpty()) out.add(id);
+      }
+    } catch (Exception ignored) {
+      // ignore malformed preference
+    }
+    return out;
+  }
+
+  public static void setCarHiddenGateIds(Context context, Collection<String> ids) {
+    if (context == null) return;
+    JSONArray arr = new JSONArray();
+    if (ids != null) {
+      Set<String> seen = new LinkedHashSet<>();
+      for (String raw : ids) {
+        if (raw == null) continue;
+        String id = raw.trim();
+        if (!id.isEmpty() && seen.add(id)) {
+          arr.put(id);
+        }
+      }
+    }
+    prefs(context).edit().putString(KEY_CAR_HIDDEN_GATES, arr.toString()).commit();
+  }
+
+  public static void hideCarGates(Context context, Collection<String> ids) {
+    if (context == null || ids == null || ids.isEmpty()) return;
+    Set<String> next = carHiddenGateIds(context);
+    for (String raw : ids) {
+      if (raw == null) continue;
+      String id = raw.trim();
+      if (!id.isEmpty()) next.add(id);
+    }
+    setCarHiddenGateIds(context, next);
+  }
+
+  public static void unhideCarGates(Context context, Collection<String> ids) {
+    if (context == null || ids == null || ids.isEmpty()) return;
+    Set<String> next = carHiddenGateIds(context);
+    for (String raw : ids) {
+      if (raw == null) continue;
+      next.remove(raw.trim());
+    }
+    setCarHiddenGateIds(context, next);
+  }
+
+  public static void clearCarHiddenGates(Context context) {
+    if (context == null) return;
+    prefs(context).edit().putString(KEY_CAR_HIDDEN_GATES, "[]").commit();
   }
 
   public static void setAppLang(Context context, String lang) {

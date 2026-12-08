@@ -29,6 +29,9 @@ const JAVA_FILES = [
   'GateAutoCarAppService.java',
   'GateAutoCarSession.java',
   'GateAutoCarScreen.java',
+  'CarHudArtwork.java',
+  'CarGateModel.java',
+  'CarHiddenGatesScreen.java',
 ];
 const RES_FILES = [
   ['res/xml/automotive_app_desc.xml', 'xml/automotive_app_desc.xml'],

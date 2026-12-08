@@ -89,6 +89,9 @@ copyDirFiles(
     'GateAutoCarAppService.java',
     'GateAutoCarSession.java',
     'GateAutoCarScreen.java',
+    'CarHudArtwork.java',
+    'CarGateModel.java',
+    'CarHiddenGatesScreen.java',
   ],
 );
 
