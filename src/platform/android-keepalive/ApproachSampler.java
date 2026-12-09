@@ -111,6 +111,10 @@ public final class ApproachSampler {
           deadlineElapsed = SystemClock.elapsedRealtime() + SESSION_MAX_MS;
           Log.i(TAG, "approach sampler now following the car");
         }
+        // A car connect or fence wake wants 1 Hz now, not at the next far fix.
+        if (!backup && backupSession && !fastRequest && handler != null) {
+          handler.post(backupCadence(true));
+        }
         return;
       }
       carSession = car;
@@ -222,8 +226,9 @@ public final class ApproachSampler {
     synchronized (LOCK) {
       if (callback == null) return;
       if (backupSession) {
-        if (near != fastRequest && handler != null) {
-          final boolean wantFast = near;
+        // The listed car keeps 1 Hz for the whole drive, as a car burst does.
+        boolean wantFast = near || carStill;
+        if (wantFast != fastRequest && handler != null) {
           handler.post(ApproachSampler.backupCadence(wantFast));
         }
         return;
@@ -235,7 +240,7 @@ public final class ApproachSampler {
         if (farStreak >= 3) {
           Log.i(TAG, carSession ? "approach sampler car left" : "approach sampler left detect fence");
           if (backupNeeded) {
-            becomeBackupLocked(near);
+            becomeBackupLocked(near || carStill);
             return;
           }
           stopLocked();
@@ -252,7 +257,7 @@ public final class ApproachSampler {
       if (!keep) {
         Log.i(TAG, "approach sampler deadline");
         if (backupNeeded) {
-          becomeBackupLocked(near);
+          becomeBackupLocked(near || carStill);
           return;
         }
         stopLocked();
@@ -267,9 +272,8 @@ public final class ApproachSampler {
     }
   }
 
-  private static void becomeBackupLocked(boolean near) {
+  private static void becomeBackupLocked(boolean fast) {
     backupSession = true;
-    carSession = false;
     farStreak = 0;
     if (wakeLock != null) {
       try {
@@ -280,8 +284,8 @@ public final class ApproachSampler {
       wakeLock = null;
     }
     Log.i(TAG, "approach sampler now the backup stream");
-    if (near != fastRequest && handler != null) {
-      handler.post(backupCadence(near));
+    if (fast != fastRequest && handler != null) {
+      handler.post(backupCadence(fast));
     }
   }
 
