@@ -278,7 +278,9 @@ public class MonitoringService extends Service {
     if (watching) return;
     watching = true;
     GeofenceRegistrar.register(this, false);
-    ApproachSampler.stop();
+    // A sticky restart that never reached the foreground may have no GPS.
+    // Keep the backup stream until this service really holds location.
+    if (foreground) ApproachSampler.stop();
     startLocationUpdates(false);
     CarBluetoothState.prime(this);
     KeepAliveModule.requestJsPoll(this);
@@ -323,6 +325,7 @@ public class MonitoringService extends Service {
     // fall back to the non-location HoldService so the process stays held and
     // does not drop to cached/empty. On disarm, armed is already false → no-op.
     HoldService.ensure(this);
+    ApproachSampler.startBackup(this);
     // The backup alarm may still be the 9-minute one scheduled while GPS
     // looked healthy. Pull the next check in so a dead stream is not a
     // nine-minute hole. Disarm clears armed before stop, so this does not

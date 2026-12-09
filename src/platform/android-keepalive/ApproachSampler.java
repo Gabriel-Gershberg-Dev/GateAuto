@@ -37,6 +37,13 @@ public final class ApproachSampler {
    * car stays connected, up to this long. Covers the whole drive home.
    */
   static final long CAR_BURST_MAX_MS = 45 * 60 * 1000L;
+  /**
+   * Backup stream while the location service is gone (process killed, app
+   * swiped away) and Auto-open still needs GPS. Same cadence as that service:
+   * 5s far, 1 Hz near a gate. No deadline — it runs until the service is back.
+   */
+  static final long BACKUP_FAR_INTERVAL_MS = 5_000L;
+  static final long BACKUP_FAR_MIN_MS = 2_000L;
 
   private static final Object LOCK = new Object();
   private static HandlerThread thread;
@@ -50,11 +57,36 @@ public final class ApproachSampler {
   private static int farStreak;
   /** Started by a car connect: stay on while the car is connected, even far away. */
   private static boolean carSession;
+  private static boolean backupSession;
+  /** The current request is the 1 Hz one. */
+  private static boolean fastRequest;
 
   private ApproachSampler() {}
 
   public static void start(Context context) {
-    start(context, false);
+    start(context, false, false);
+  }
+
+  /**
+   * The location service is not in the foreground, and it cannot be started
+   * again from the background. Keep GPS going from here so leaving or reaching
+   * a gate still opens before the app is opened again.
+   */
+  public static void startBackup(Context context) {
+    if (context == null) return;
+    if (!KeepAlivePrefs.isArmed(context)) return;
+    if (!LocationDemand.needsContinuousLocation(context)) return;
+    if (MonitoringService.isForeground()) return;
+    synchronized (LOCK) {
+      if (callback != null) {
+        if (!backupSession) {
+          backupSession = true;
+          Log.i(TAG, "approach sampler now the backup stream");
+        }
+        return;
+      }
+    }
+    start(context, false, true);
   }
 
   /**
@@ -62,15 +94,16 @@ public final class ApproachSampler {
    * this stream is the only GPS a locked phone gets on the way to the gate.
    */
   public static void startForCar(Context context) {
-    start(context, true);
+    start(context, true, false);
   }
 
-  private static void start(Context context, boolean car) {
+  private static void start(Context context, boolean car, boolean backup) {
     if (context == null) return;
     if (!KeepAlivePrefs.isArmed(context)) return;
     if (!LocationDemand.needsPlayFences(context)) return;
-    // Location FGS already at 1 Hz when near — don't double-sample.
-    if (MonitoringService.isRunning()) return;
+    // Location FGS already at 1 Hz when near — don't double-sample. The backup
+    // also runs beside a sticky restart that never reached the foreground.
+    if (backup ? MonitoringService.isForeground() : MonitoringService.isRunning()) return;
     synchronized (LOCK) {
       if (callback != null) {
         if (car && !carSession) {
@@ -81,6 +114,7 @@ public final class ApproachSampler {
         return;
       }
       carSession = car;
+      backupSession = backup;
       burstStartElapsed = SystemClock.elapsedRealtime();
       deadlineElapsed = burstStartElapsed + SESSION_MAX_MS;
       farStreak = 0;
@@ -96,14 +130,8 @@ public final class ApproachSampler {
             onFix(result != null ? result.getLastLocation() : null);
           }
         };
-      LocationRequest request =
-        new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, INTERVAL_MS)
-          .setMinUpdateIntervalMillis(MIN_INTERVAL_MS)
-          .setMinUpdateDistanceMeters(0)
-          .setWaitForAccurateLocation(false)
-          .build();
       try {
-        fused.requestLocationUpdates(request, callback, thread.getLooper());
+        requestLocked(!backup);
       } catch (SecurityException e) {
         Log.w(TAG, "approach sampler location denied", e);
         stopLocked();
@@ -113,10 +141,29 @@ public final class ApproachSampler {
         stopLocked();
         return;
       }
-      acquireWakeLock();
-      Log.i(TAG, "approach sampler 1Hz high GPS for up to " + SESSION_MAX_MS + "ms");
+      if (backup) {
+        Log.i(TAG, "approach sampler backup stream — location service is down");
+      } else {
+        acquireWakeLock();
+        Log.i(TAG, "approach sampler 1Hz high GPS for up to " + SESSION_MAX_MS + "ms");
+      }
     }
-    AutoOpenLog.stream(context, car ? "car-start" : "fence-start");
+    AutoOpenLog.stream(context, backup ? "backup-start" : (car ? "car-start" : "fence-start"));
+  }
+
+  /** Replaces the current request on the same callback. */
+  private static void requestLocked(boolean fast) {
+    if (fused == null || callback == null || thread == null) return;
+    long interval = fast ? INTERVAL_MS : BACKUP_FAR_INTERVAL_MS;
+    long minInterval = fast ? MIN_INTERVAL_MS : BACKUP_FAR_MIN_MS;
+    LocationRequest request =
+      new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, interval)
+        .setMinUpdateIntervalMillis(minInterval)
+        .setMinUpdateDistanceMeters(0)
+        .setWaitForAccurateLocation(false)
+        .build();
+    fused.requestLocationUpdates(request, callback, thread.getLooper());
+    fastRequest = fast;
   }
 
   public static void stop() {
@@ -132,17 +179,30 @@ public final class ApproachSampler {
     }
   }
 
+  /** The stream is standing in for a location service that is down. */
+  public static boolean isBackup() {
+    synchronized (LOCK) {
+      return callback != null && backupSession;
+    }
+  }
+
   private static void onFix(Location loc) {
     Context ctx;
+    boolean backup;
     synchronized (LOCK) {
       if (callback == null) return;
       ctx = app;
+      backup = backupSession;
     }
     if (ctx == null || !KeepAlivePrefs.isArmed(ctx)) {
       stop();
       return;
     }
-    if (MonitoringService.isRunning()) {
+    if (backup ? MonitoringService.isForeground() : MonitoringService.isRunning()) {
+      stop();
+      return;
+    }
+    if (backup && !LocationDemand.needsContinuousLocation(ctx)) {
       stop();
       return;
     }
@@ -152,15 +212,32 @@ public final class ApproachSampler {
     boolean near = loc != null && PalGateNativeOpen.anyWithinDetect(ctx, loc);
     boolean carStill =
       carSessionActive() && LocationDemand.listedCarConnectedForAutoGates(ctx);
+    // A fence or car burst that would end while the location service is still
+    // down becomes the backup stream instead of leaving no GPS at all.
+    boolean backupNeeded =
+      !backup
+        && !MonitoringService.isForeground()
+        && LocationDemand.needsContinuousLocation(ctx);
     boolean extend = false;
     synchronized (LOCK) {
       if (callback == null) return;
+      if (backupSession) {
+        if (near != fastRequest && handler != null) {
+          final boolean wantFast = near;
+          handler.post(ApproachSampler.backupCadence(wantFast));
+        }
+        return;
+      }
       if (near || carStill) {
         farStreak = 0;
       } else {
         farStreak++;
         if (farStreak >= 3) {
           Log.i(TAG, carSession ? "approach sampler car left" : "approach sampler left detect fence");
+          if (backupNeeded) {
+            becomeBackupLocked(near);
+            return;
+          }
           stopLocked();
           return;
         }
@@ -174,6 +251,10 @@ public final class ApproachSampler {
           && now - burstStartElapsed < maxMs;
       if (!keep) {
         Log.i(TAG, "approach sampler deadline");
+        if (backupNeeded) {
+          becomeBackupLocked(near);
+          return;
+        }
         stopLocked();
         return;
       }
@@ -184,6 +265,38 @@ public final class ApproachSampler {
       refreshWakeLock();
       Log.i(TAG, "approach sampler still " + (near ? "near" : "driving") + " — another " + SESSION_MAX_MS + "ms");
     }
+  }
+
+  private static void becomeBackupLocked(boolean near) {
+    backupSession = true;
+    carSession = false;
+    farStreak = 0;
+    if (wakeLock != null) {
+      try {
+        if (wakeLock.isHeld()) wakeLock.release();
+      } catch (Exception ignored) {
+        // ignore
+      }
+      wakeLock = null;
+    }
+    Log.i(TAG, "approach sampler now the backup stream");
+    if (near != fastRequest && handler != null) {
+      handler.post(backupCadence(near));
+    }
+  }
+
+  private static Runnable backupCadence(boolean fast) {
+    return () -> {
+      synchronized (LOCK) {
+        if (callback == null || !backupSession || fastRequest == fast) return;
+        try {
+          requestLocked(fast);
+          Log.i(TAG, "approach sampler backup " + (fast ? "near 1s" : "far 5s"));
+        } catch (Exception e) {
+          Log.w(TAG, "approach sampler backup cadence failed", e);
+        }
+      }
+    };
   }
 
   private static boolean carSessionActive() {
@@ -249,5 +362,7 @@ public final class ApproachSampler {
     farStreak = 0;
     burstStartElapsed = 0;
     carSession = false;
+    backupSession = false;
+    fastRequest = false;
   }
 }

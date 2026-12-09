@@ -239,6 +239,7 @@ public final class LocationDemand {
         MonitoringService.start(ctx);
       } else {
         HoldService.ensure(ctx);
+        if (!MonitoringService.isForeground()) ApproachSampler.startBackup(ctx);
         // GPS became needed from the background (car connected, or a frozen
         // process woke with the car already on). The connect broadcast will
         // not fire again, and no location service can start from here, so

@@ -189,6 +189,10 @@ public class HoldService extends Service {
     }
     // Re-posting on every start would bring back a notice the user swiped away.
     if (!foreground) promote();
+    // The location service died (app swiped away, process killed) and cannot
+    // come back from the background. Without a stream, leaving the gate waits
+    // until the app is opened.
+    if (gps) ApproachSampler.startBackup(this);
     return START_STICKY;
   }
 

@@ -155,6 +155,26 @@ describe('LocationDemand.java stays in sync with the spec', () => {
     assert.ok(walkingRecover.includes('pollNearby'));
   });
 
+  it('keeps a backup GPS stream while the location service is down', () => {
+    const sampler = fs.readFileSync(path.join(javaDir, 'ApproachSampler.java'), 'utf8');
+    const backup = sampler.slice(
+      sampler.indexOf('public static void startBackup'),
+      sampler.indexOf('public static void startForCar'),
+    );
+    assert.ok(backup.includes('LocationDemand.needsContinuousLocation(context)'));
+    assert.ok(backup.includes('MonitoringService.isForeground()'));
+    assert.ok(sampler.includes('BACKUP_FAR_INTERVAL_MS = 5_000L'));
+    assert.ok(sampler.includes('becomeBackupLocked'));
+    const hold = fs.readFileSync(path.join(javaDir, 'HoldService.java'), 'utf8');
+    assert.ok(hold.includes('if (gps) ApproachSampler.startBackup(this);'));
+    const receiver = fs.readFileSync(path.join(javaDir, 'KeepAliveReceiver.java'), 'utf8');
+    assert.ok(receiver.includes('ApproachSampler.startBackup(app);'));
+    assert.ok(monitoring.includes('if (foreground) ApproachSampler.stop();'));
+    assert.ok(monitoring.includes('ApproachSampler.startBackup(this);'));
+    const locked = demand.slice(demand.indexOf('private static void syncLocked'));
+    assert.ok(locked.includes('ApproachSampler.startBackup(ctx)'));
+  });
+
   it('never reads location for a Bluetooth device that is not a listed car', () => {
     const open = fs.readFileSync(path.join(javaDir, 'PalGateNativeOpen.java'), 'utf8');
     const bt = open.slice(

@@ -64,6 +64,26 @@ export async function openBatteryUnrestrictedPrompt(): Promise<void> {
   await openAppDetailsSettings();
 }
 
+/** Xiaomi, Redmi and POCO stop swiped-away apps unless Autostart is on and the app is locked in recents. */
+export function isXiaomiFamilyPhone(): boolean {
+  if (Platform.OS !== 'android') return false;
+  const c = Platform.constants as { Manufacturer?: string; Brand?: string };
+  const name = `${c.Manufacturer ?? ''} ${c.Brand ?? ''}`.toLowerCase();
+  return name.includes('xiaomi') || name.includes('redmi') || name.includes('poco');
+}
+
+/** MIUI / HyperOS Autostart list. Falls back to app details. */
+export async function openXiaomiAutostart(): Promise<void> {
+  const candidates = [
+    'intent:#Intent;component=com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity;end',
+    'intent:#Intent;action=miui.intent.action.OP_AUTO_START;category=android.intent.category.DEFAULT;end',
+  ];
+  for (const url of candidates) {
+    if (await tryOpenUrl(url)) return;
+  }
+  await openAppDetailsSettings();
+}
+
 /**
  * Samsung Device Care / battery screens (One UI). Falls back to app details.
  */

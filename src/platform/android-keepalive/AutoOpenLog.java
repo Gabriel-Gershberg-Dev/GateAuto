@@ -196,7 +196,12 @@ public final class AutoOpenLog {
       line.put("battery", AutoOpenPermissionStatus.isBatteryUnrestricted(context) ? 1 : 0);
       // Why the phone could or could not act: car state, GPS stream, hold.
       line.put("car", carState(context));
-      line.put("gps", MonitoringService.isForeground() ? "service" : (ApproachSampler.isActive() ? "burst" : "off"));
+      line.put(
+        "gps",
+        MonitoringService.isForeground()
+          ? "service"
+          : ApproachSampler.isBackup() ? "backup" : (ApproachSampler.isActive() ? "burst" : "off")
+      );
       line.put("hold", HoldService.isRunning() ? 1 : 0);
       line.put("loc", GateAutoTelemetry.alwaysLocation(context) ? 1 : 0);
 

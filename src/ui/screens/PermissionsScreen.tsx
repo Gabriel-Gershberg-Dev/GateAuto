@@ -20,9 +20,11 @@ import {
   type PermissionProbe,
 } from '../../permissions/autoOpenPermissions';
 import {
+  isXiaomiFamilyPhone,
   openAppDetailsSettings,
   openBatteryUnrestrictedPrompt,
   openSamsungDeviceCareBattery,
+  openXiaomiAutostart,
 } from '../../platform/androidBatteryLinks';
 import { useTheme } from '../ThemeProvider';
 import { radii, spacing, type ThemeColors } from '../theme';
@@ -131,6 +133,7 @@ export function PermissionsScreen({ navigation }: Props) {
 
   const bluetooth = btState(probe);
   const battery = batteryState(probe);
+  const xiaomi = isXiaomiFamilyPhone();
 
   const items: ChecklistItem[] = [
     {
@@ -198,7 +201,40 @@ export function PermissionsScreen({ navigation }: Props) {
         </View>
       ))}
 
-      {Platform.OS === 'android' && (
+      {xiaomi && (
+        <View style={styles.card}>
+          <View style={[styles.cardHeader, { flexDirection: row }]}>
+            <Text style={styles.cardTitle} numberOfLines={2}>
+              {t('permissions.xiaomiTitle')}
+            </Text>
+            <Text
+              style={[
+                styles.badge,
+                battery === 'granted' ? styles.badgeOk : styles.badgeWarn,
+              ]}
+            >
+              {labelFor(battery, t)}
+            </Text>
+          </View>
+          <Text style={styles.cardDetail}>{t('permissions.xiaomiDetail')}</Text>
+          <Text style={styles.steps}>{t('permissions.xiaomiSteps')}</Text>
+          <View style={styles.buttonRow}>
+            <Pressable style={styles.button} onPress={() => void openXiaomiAutostart()}>
+              <Text style={styles.buttonText}>{t('permissions.xiaomiAutostart')}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.buttonSecondary}
+              onPress={() => void openBatteryUnrestrictedPrompt()}
+            >
+              <Text style={styles.buttonSecondaryText}>
+                {t('permissions.xiaomiBattery')}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {Platform.OS === 'android' && !xiaomi && (
         <View style={styles.card}>
           <View style={[styles.cardHeader, { flexDirection: row }]}>
             <Text style={styles.cardTitle} numberOfLines={2}>

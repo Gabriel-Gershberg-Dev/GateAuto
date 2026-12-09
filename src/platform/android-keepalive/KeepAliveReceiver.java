@@ -177,6 +177,10 @@ public class KeepAliveReceiver extends BroadcastReceiver {
       GeofenceRegistrar.refresh(app);
     }
     PalGateNativeOpen.pollNearby(app, "recover");
+    // Location service down: bring the backup stream back if it stopped too.
+    if (!MonitoringService.isForeground()) {
+      ApproachSampler.startBackup(app);
+    }
     // Car connected, location service down (locked phone, reboot, or the
     // connect came while the app was closed). Keep a stream going so the
     // open does not wait for the next alarm.
