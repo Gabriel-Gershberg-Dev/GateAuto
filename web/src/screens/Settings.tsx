@@ -1,4 +1,4 @@
-import { EmailAuthProvider, GoogleAuthProvider, linkWithCredential, linkWithPopup, signOut, updateProfile } from 'firebase/auth';
+import { EmailAuthProvider, GoogleAuthProvider, linkWithCredential, linkWithPopup, reload, sendEmailVerification, signOut, updateProfile } from 'firebase/auth';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { call, errText, wasCancelled } from '../api';
@@ -27,6 +27,21 @@ export function Settings() {
     });
     if (ok) toast(t('account.nameSaved'));
   };
+  const verify = async () => {
+    const sent = await attempt(async () => {
+      // They may have opened the link already, in another tab or on the phone.
+      await reload(me.user);
+      if (me.user.emailVerified) {
+        await me.user.getIdToken(true);
+        // Loaded with the new token, so invites to this address show up.
+        setVault(await call('vault', {}));
+        return false;
+      }
+      await sendEmailVerification(me.user);
+      return true;
+    });
+    if (sent !== undefined) toast(t(sent ? 'web.verifySent' : 'web.verified'));
+  };
   const leave = async () => {
     const yes = await ask({
       title: t(me.guest ? 'web.guestTitle' : 'account.signOutTitle'), body: t(me.guest ? 'web.guestSignOut' : 'account.signOutMsg'),
@@ -48,6 +63,7 @@ export function Settings() {
           <Row icon="user" title={me.guest ? t('account.guest') : me.name || me.email || t('account.signedIn')}
             detail={me.guest ? t('account.guestDetail') : [me.email, google ? t('common.google') : null].filter(Boolean).join(' · ')} />
           {!me.guest && <Row icon="edit" title={t('account.editName')} detail={t('account.editNameDetail')} onClick={() => void editName()} />}
+          {!me.guest && me.email && !me.verified && <Row icon="mail" title={t('web.verify')} detail={t('web.verifyDetail')} onClick={() => void verify()} />}
         </div>
         {me.guest && <Upgrade />}
         <div className="card">

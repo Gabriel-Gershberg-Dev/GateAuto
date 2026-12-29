@@ -7,7 +7,7 @@ import { auth } from './firebase';
 import { addLog } from './log';
 import { useDialogs } from './ui';
 
-type Me = { user: User; uid: string; guest: boolean; name: string; email: string | null };
+type Me = { user: User; uid: string; guest: boolean; name: string; email: string | null; verified: boolean };
 export type Place = { lat: number; lng: number };
 type Session = {
   me: Me;
@@ -43,6 +43,7 @@ export function useMe(): Me | null | undefined {
           guest: user.isAnonymous,
           name: user.displayName ?? '',
           email: user.email,
+          verified: user.emailVerified,
         }),
       ),
     [],
@@ -82,7 +83,7 @@ export function SessionProvider({ me, children, loading }: { me: Me; children: R
     }
   }, []);
 
-  // `guest` changes when a guest upgrades: invites to their email appear then.
+  // `guest` changes when a guest upgrades.
   useEffect(() => void load(), [load, uid, guest]);
 
   // The phone may have changed something while this tab was in the background.

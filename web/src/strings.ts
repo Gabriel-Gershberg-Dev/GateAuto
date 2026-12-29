@@ -5,6 +5,10 @@
 export const webStrings = {
   en: {
     web: {
+      verify: 'Verify your email',
+      verifyDetail: 'Needed to see gates people share to your address. Tap again after you open the link.',
+      verifySent: 'We sent you a link. Open it, then tap here again.',
+      verified: 'Your email is verified',
       tooFast: 'That was too fast. Wait a moment and try again.',
       autoTitle: 'Auto-open works on your phone',
       autoBody:
@@ -119,6 +123,10 @@ export const webStrings = {
   },
   he: {
     web: {
+      verify: 'אימות האימייל',
+      verifyDetail: 'נדרש כדי לראות שערים ששיתפו עם הכתובת שלכם. לחצו שוב אחרי פתיחת הקישור.',
+      verifySent: 'שלחנו לכם קישור. פתחו אותו ולחצו כאן שוב.',
+      verified: 'האימייל אומת',
       tooFast: 'מהר מדי. חכו רגע ונסו שוב.',
       autoTitle: 'Auto-open עובד בטלפון',
       autoBody:
@@ -233,6 +241,10 @@ export const webStrings = {
   },
   ru: {
     web: {
+      verify: 'Подтвердите почту',
+      verifyDetail: 'Нужно, чтобы видеть ворота, которыми делятся по вашему адресу. После перехода по ссылке нажмите ещё раз.',
+      verifySent: 'Мы отправили ссылку. Откройте её и нажмите здесь ещё раз.',
+      verified: 'Почта подтверждена',
       tooFast: 'Слишком быстро. Подождите немного и попробуйте снова.',
       autoTitle: 'Auto-open работает на телефоне',
       autoBody:

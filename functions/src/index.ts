@@ -36,7 +36,8 @@ export const gateautoWeb = onCall(
     const t = req.auth.token;
     const service = new WebService(db, {
       uid: req.auth.uid,
-      email: typeof t.email === 'string' ? t.email.trim().toLowerCase() : null,
+      // Only a proven address may see invites sent to it. Anyone can sign up with a friend's email.
+      email: typeof t.email === 'string' && t.email_verified === true ? t.email.trim().toLowerCase() : null,
       name: typeof t.name === 'string' ? t.name : null,
       // A guest who upgraded can still hold an older token. Same test as firestore.rules.
       anonymous:
