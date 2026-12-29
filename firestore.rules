@@ -112,6 +112,19 @@ service cloud.firestore {
       );
     }
 
+    // An email alone proves nothing: anyone can sign up with a friend's
+    // address. Google addresses are verified; others need the email link.
+    function isVerifiedAddressee(data) {
+      return data.toEmailLower is string &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true &&
+        data.toEmailLower == request.auth.token.email.lower();
+    }
+
+    function isLive(data) {
+      return data.status == 'pending' && data.expiresAt > request.time;
+    }
+
     function isRecentTimestamp(time) {
       return time is timestamp &&
         time > request.time - duration.value(10, 'm') &&
@@ -396,17 +409,12 @@ service cloud.firestore {
       allow get: if isAuthenticated() && resource.data.fromUid == request.auth.uid;
       allow get: if isAuthenticated() && resource.data.acceptedByUid == request.auth.uid;
       allow get: if isAuthenticated() && resource.data.status == 'pending';
-      allow get: if isAuthenticated() &&
-        resource.data.toEmailLower is string &&
-        request.auth.token.email is string &&
-        resource.data.toEmailLower == request.auth.token.email.lower();
+      allow get: if isAuthenticated() && isVerifiedAddressee(resource.data);
 
       allow list: if isAuthenticated() && (
         resource.data.fromUid == request.auth.uid ||
         resource.data.acceptedByUid == request.auth.uid ||
-        (resource.data.toEmailLower is string &&
-          request.auth.token.email is string &&
-          resource.data.toEmailLower == request.auth.token.email.lower())
+        isVerifiedAddressee(resource.data)
       );
 
       allow create: if isSharingAccount() &&
@@ -431,7 +439,7 @@ service cloud.firestore {
         request.resource.data.toEmailLower == resource.data.toEmailLower &&
         (
           (
-            resource.data.status == 'pending' &&
+            isLive(resource.data) &&
             request.resource.data.status == 'accepted' &&
             request.auth.uid != resource.data.fromUid &&
             request.resource.data.acceptedByUid == request.auth.uid &&
@@ -467,7 +475,7 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/invites/$(code)) &&
         (
           inviteMeta(code).fromUid == request.auth.uid ||
-          inviteMeta(code).status == 'pending' ||
+          isLive(inviteMeta(code)) ||
           (
             inviteMeta(code).status == 'accepted' &&
             inviteMeta(code).acceptedByUid == request.auth.uid
