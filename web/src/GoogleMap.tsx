@@ -51,7 +51,7 @@ export default function GoogleMap({ pins, onPick, onSelect, label, onFail }: Map
         center: { lat: 31.8, lng: 35 }, zoom: 7, styles: styles(), backgroundColor: 'transparent',
         clickableIcons: false, rotateControl: false, fullscreenControl: false, mapTypeControl: true, streetViewControl: true,
         gestureHandling: canSelect ? 'greedy' : 'cooperative',
-        mapTypeControlOptions: { mapTypeIds: ['roadmap', 'hybrid'] },
+        mapTypeControlOptions: { mapTypeIds: ['roadmap', 'satellite'] },
       }));
     }, fail);
     return () => { live = false; refused.delete(fail); };
