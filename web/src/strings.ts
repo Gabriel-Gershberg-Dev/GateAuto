@@ -113,8 +113,8 @@ export const webStrings = {
     },
     share: {
       needsAccountMsg: 'Guests can open gates. To share one, sign in with Google or email.',
-      bodyOne: 'They type this code in GateAuto, on the phone or the web, and get this gate. The code works once, for 7 days.',
-      bodyMany: 'One code shares every selected gate. They type it in GateAuto, on the phone or the web. It works once, for 7 days.',
+      bodyOne: 'They type this code in GateAuto, on the phone or the web, and get this gate. One person can use the code, within 7 days. Once they accept, the gate stays with them.',
+      bodyMany: 'One code shares every selected gate. They type it in GateAuto, on the phone or the web. One person can use it, within 7 days. Once they accept, the gates stay with them.',
     },
     link: {
       importHelp: 'In the phone app, open Settings, then Export, and copy the JSON. Paste it here.',
@@ -231,8 +231,8 @@ export const webStrings = {
     },
     share: {
       needsAccountMsg: 'אורח יכול לפתוח שערים. כדי לשתף שער, היכנסו עם Google או אימייל.',
-      bodyOne: 'מקלידים את הקוד ב־GateAuto, בטלפון או באתר, ומקבלים את השער. הקוד עובד פעם אחת, למשך 7 ימים.',
-      bodyMany: 'קוד אחד משתף את כל השערים שנבחרו. מקלידים אותו ב־GateAuto, בטלפון או באתר. הוא עובד פעם אחת, למשך 7 ימים.',
+      bodyOne: 'מקלידים את הקוד ב־GateAuto, בטלפון או באתר, ומקבלים את השער. אדם אחד יכול להשתמש בקוד, תוך 7 ימים. אחרי האישור השער נשאר אצלו.',
+      bodyMany: 'קוד אחד משתף את כל השערים שנבחרו. מקלידים אותו ב־GateAuto, בטלפון או באתר. אדם אחד יכול להשתמש בו, תוך 7 ימים. אחרי האישור השערים נשארים אצלו.',
     },
     link: {
       importHelp: 'באפליקציה בטלפון פתחו הגדרות, אחר כך ייצוא, והעתיקו את ה־JSON. הדביקו אותו כאן.',
@@ -351,8 +351,8 @@ export const webStrings = {
     },
     share: {
       needsAccountMsg: 'Гость может открывать ворота. Чтобы делиться, войдите через Google или эл. почту.',
-      bodyOne: 'Код вводят в GateAuto, на телефоне или на сайте, и получают эти ворота. Он работает один раз, в течение 7 дней.',
-      bodyMany: 'Один код даёт все выбранные ворота. Его вводят в GateAuto, на телефоне или на сайте. Он работает один раз, в течение 7 дней.',
+      bodyOne: 'Код вводят в GateAuto, на телефоне или на сайте, и получают эти ворота. Код может использовать один человек в течение 7 дней. После принятия ворота остаются у него.',
+      bodyMany: 'Один код даёт все выбранные ворота. Его вводят в GateAuto, на телефоне или на сайте. Код может использовать один человек в течение 7 дней. После принятия ворота остаются у него.',
     },
     link: {
       importHelp: 'В приложении на телефоне откройте Настройки, затем Экспорт, и скопируйте JSON. Вставьте его сюда.',
