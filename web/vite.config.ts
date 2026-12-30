@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
  * The built page may only run its own code and talk to these hosts, so injected
  * code has nowhere to send data. It is in the page and not a Hosting header,
  * because Firebase's own sign-in pages on this site need different rules.
+ * Name each Google host: *.googleapis.com would include storage that anyone can own.
  */
 const emulators = process.env.VITE_EMULATORS === '1' ? ' http://127.0.0.1:9099 http://127.0.0.1:5001' : '';
 const policy = [
@@ -13,9 +14,9 @@ const policy = [
   "script-src 'self' https://apis.google.com https://maps.googleapis.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: https://tile.openstreetmap.org https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com",
+  "img-src 'self' data: https://tile.openstreetmap.org https://maps.googleapis.com https://khms0.googleapis.com https://khms1.googleapis.com https://streetviewpixels-pa.googleapis.com https://maps.gstatic.com https://www.gstatic.com https://lh3.ggpht.com",
   "manifest-src 'self'",
-  `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://me-west1-gateauto-app.cloudfunctions.net https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:${emulators}`,
+  `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://me-west1-gateauto-app.cloudfunctions.net https://maps.googleapis.com https://maps.gstatic.com https://streetviewpixels-pa.googleapis.com data: blob:${emulators}`,
   `frame-src https://gateauto-app.firebaseapp.com${emulators}`,
   "worker-src blob:",
   "base-uri 'none'",
