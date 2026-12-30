@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Guard } from './Guard';
 import { Barrier } from './icons';
 import { useRoute } from './router';
 import { Gates } from './screens/Gates';
@@ -69,7 +70,7 @@ function Main() {
   return (
     <div className="wide">
       <aside><Gates current={name === 'gate' ? arg : undefined} /></aside>
-      <main>{sub ?? <Suspense fallback={null}><Overview /></Suspense>}</main>
+      <main>{sub ?? <Guard><Suspense fallback={null}><Overview /></Suspense></Guard>}</main>
     </div>
   );
 }

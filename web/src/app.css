@@ -161,6 +161,8 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; } details[open] s
 .signin-links { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 8px -6px -8px; }
 .splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: var(--mark); } .splash p { color: var(--muted); min-height: 22px; } .splash h1 { font-size: 20px; color: var(--text); }
 
+.broken { min-height: 240px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: var(--muted); }
+
 /* Popups */
 .popup { border: 0; padding: 0; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 26px; background: var(--surface); color: var(--text); box-shadow: 0 24px 64px rgba(0, 0, 0, .35); animation: rise .18s ease-out; }
 .popup::backdrop { background: rgba(5, 12, 11, .55); }

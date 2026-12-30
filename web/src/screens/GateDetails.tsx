@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { call } from '../api';
+import { Guard } from '../Guard';
 import { Barrier, Icon } from '../icons';
 import { go, sharePath } from '../router';
 import { gateName, useSession } from '../session';
@@ -63,10 +64,10 @@ export function GateDetails({ id }: { id: string }) {
 
         {(pin || own) && (
           <div className="card map-card">
-            <Suspense fallback={<div className="map" />}>
+            <Guard><Suspense fallback={<div className="map" />}>
               <MapView label={t('editor.locationPin')} pins={pin ? [{ id, name: gateName(gate), ...pin, radius: gate.radiusMeters }] : []}
                 onPick={own ? (lat, lng) => setDraft({ lat, lng }) : undefined} />
-            </Suspense>
+            </Suspense></Guard>
             <div className="pad map-foot">
               <p className="small muted">{t(own ? 'web.pinHere' : 'web.pinFromPhone')}</p>
               {draft && <Button busy={saving} onClick={() => void save(() => call('pin', { gateId: id, ...draft })).then((v) => v && setDraft(null))}>{t('web.savePin')}</Button>}
