@@ -27,6 +27,16 @@ VITE_EMULATORS=1 npm --prefix web run dev                    # in a second termi
 
 The fake PalGate answers every call, so no real gate opens.
 
+## Google Maps
+
+The map uses Google Maps when the build has a key, and OpenStreetMap when it has none or Google refuses it. Put the key in `web/.env.production.local`, which git ignores:
+
+```
+VITE_GOOGLE_MAPS_KEY=...
+```
+
+Everyone who opens the site can read this key, so use a separate one, limited to `https://gateauto-app.web.app/*`, `https://gateauto-app.firebaseapp.com/*` and the Maps JavaScript API, with a daily limit on map loads. Don't reuse the Android key.
+
 ## Checks
 
 ```bash

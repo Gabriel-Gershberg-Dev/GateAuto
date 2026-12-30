@@ -10,13 +10,14 @@ import { defineConfig, type Plugin } from 'vite';
 const emulators = process.env.VITE_EMULATORS === '1' ? ' http://127.0.0.1:9099 http://127.0.0.1:5001' : '';
 const policy = [
   "default-src 'none'",
-  "script-src 'self' https://apis.google.com",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: https://tile.openstreetmap.org",
+  "script-src 'self' https://apis.google.com https://maps.googleapis.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: https://tile.openstreetmap.org https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com",
   "manifest-src 'self'",
-  `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://me-west1-gateauto-app.cloudfunctions.net${emulators}`,
+  `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://me-west1-gateauto-app.cloudfunctions.net https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:${emulators}`,
   `frame-src https://gateauto-app.firebaseapp.com${emulators}`,
+  "worker-src blob:",
   "base-uri 'none'",
   "form-action 'self'",
 ].join('; ');

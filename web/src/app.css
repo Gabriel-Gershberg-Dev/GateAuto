@@ -135,6 +135,7 @@ form .btn[type='submit'], .signin-card > .btn, .card.pad > .btn, .stack > .btn {
 .map { height: 280px; width: 100%; background: var(--tile-off); z-index: 0; }
 .map-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; } .map-foot .btn { width: auto; margin: 0; }
 .map-pin { border-radius: 50%; background: #1f8a7e; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.map-label { transform: translateY(-26px); padding: 4px 9px; border-radius: 10px; background: var(--surface); color: var(--text) !important; font-family: inherit !important; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
 .leaflet-container { font-family: inherit; }
 :root[data-theme='dark'] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .chip { background: var(--tile); color: var(--mark); padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 500; }
