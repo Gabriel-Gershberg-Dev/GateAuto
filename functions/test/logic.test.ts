@@ -76,7 +76,8 @@ test('parses single and multi output devices', () => {
 });
 
 test('the phone tree is only read, and only copyToPhone may add to it', () => {
-  const src = readFileSync(new URL('../src/service.ts', import.meta.url), 'utf8');
+  // A Windows checkout has \r\n.
+  const src = readFileSync(new URL('../src/service.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const start = src.indexOf('private async copyToPhone');
   const end = src.indexOf('\n  }\n', start);
   assert.ok(start > 0 && end > start);
