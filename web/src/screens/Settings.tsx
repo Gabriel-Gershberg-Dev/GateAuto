@@ -1,4 +1,4 @@
-import { EmailAuthProvider, GoogleAuthProvider, linkWithCredential, linkWithPopup, reload, sendEmailVerification, signOut, updateProfile } from 'firebase/auth';
+import { EmailAuthProvider, GoogleAuthProvider, linkWithCredential, linkWithPopup, signOut, updateProfile } from 'firebase/auth';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { call, errText, wasCancelled } from '../api';
@@ -8,6 +8,7 @@ import { go } from '../router';
 import { useSession } from '../session';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 import { Button, LockedSwitch, Row, Screen, Segments, useDialogs } from '../ui';
+import { useVerifyEmail } from './actions';
 import { LangSelect } from './SignIn';
 
 export function Settings() {
@@ -27,21 +28,7 @@ export function Settings() {
     });
     if (ok) toast(t('account.nameSaved'));
   };
-  const verify = async () => {
-    const sent = await attempt(async () => {
-      // They may have opened the link already, in another tab or on the phone.
-      await reload(me.user);
-      if (me.user.emailVerified) {
-        await me.user.getIdToken(true);
-        // Loaded with the new token, so invites to this address show up.
-        setVault(await call('vault', {}));
-        return false;
-      }
-      await sendEmailVerification(me.user);
-      return true;
-    });
-    if (sent !== undefined) toast(t(sent ? 'web.verifySent' : 'web.verified'));
-  };
+  const verify = useVerifyEmail();
   const leave = async () => {
     const yes = await ask({
       title: t(me.guest ? 'web.guestTitle' : 'account.signOutTitle'), body: t(me.guest ? 'web.guestSignOut' : 'account.signOutMsg'),

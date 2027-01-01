@@ -1,4 +1,4 @@
-import { onIdTokenChanged, type User } from 'firebase/auth';
+import { onIdTokenChanged, reload, type User } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { haversineMeters } from '../../src/geo/haversine';
@@ -70,10 +70,12 @@ export function SessionProvider({ me, children, loading }: { me: Me; children: R
   const [locating, setLocating] = useState(false);
   const busy = useRef(new Set<string>());
   const loadedAt = useRef(0);
-  const { uid, guest } = me;
+  const { user, uid, guest } = me;
 
   const load = useCallback(async () => {
     try {
+      // A token from before they verified still says "not verified" for up to an hour, which hides their invites.
+      if (user.emailVerified && !(await user.getIdTokenResult()).claims.email_verified) await user.getIdToken(true);
       const v = await call('vault', {});
       loadedAt.current = Date.now();
       setVault(v);
@@ -81,19 +83,25 @@ export function SessionProvider({ me, children, loading }: { me: Me; children: R
     } catch (e) {
       setError(errText(e));
     }
-  }, []);
+  }, [user]);
 
   // `guest` changes when a guest upgrades.
   useEffect(() => void load(), [load, uid, guest]);
 
-  // The phone may have changed something while this tab was in the background.
+  // The phone may have changed something while this tab was in the background,
+  // or they just opened the link that verifies their email.
   useEffect(() => {
-    const onShow = () => {
-      if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 60_000) void load();
+    const onShow = async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (user.email && !user.emailVerified) {
+        await reload(user).catch(() => undefined);
+        if (user.emailVerified) return void load();
+      }
+      if (Date.now() - loadedAt.current > 60_000) void load();
     };
     document.addEventListener('visibilitychange', onShow);
     return () => document.removeEventListener('visibilitychange', onShow);
-  }, [load]);
+  }, [load, user]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

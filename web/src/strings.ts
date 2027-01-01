@@ -6,6 +6,8 @@ export const webStrings = {
   en: {
     web: {
       verify: 'Verify your email',
+      verifyNotice: 'Verify your email to see gates people shared with you.',
+      verifyAction: 'Verify',
       verifyDetail: 'Needed to see gates people share to your address. Tap again after you open the link.',
       verifySent: 'We sent you a link. Open it, then tap here again.',
       verified: 'Your email is verified',
@@ -124,6 +126,8 @@ export const webStrings = {
   he: {
     web: {
       verify: 'אימות האימייל',
+      verifyNotice: 'כדי לראות שערים ששיתפו איתכם, צריך לאמת את האימייל.',
+      verifyAction: 'אימות',
       verifyDetail: 'נדרש כדי לראות שערים ששיתפו עם הכתובת שלכם. לחצו שוב אחרי פתיחת הקישור.',
       verifySent: 'שלחנו לכם קישור. פתחו אותו ולחצו כאן שוב.',
       verified: 'האימייל אומת',
@@ -242,6 +246,8 @@ export const webStrings = {
   ru: {
     web: {
       verify: 'Подтвердите почту',
+      verifyNotice: 'Подтвердите почту, чтобы увидеть ворота, которыми с вами поделились.',
+      verifyAction: 'Подтвердить',
       verifyDetail: 'Нужно, чтобы видеть ворота, которыми делятся по вашему адресу. После перехода по ссылке нажмите ещё раз.',
       verifySent: 'Мы отправили ссылку. Откройте её и нажмите здесь ещё раз.',
       verified: 'Почта подтверждена',

@@ -1,3 +1,4 @@
+import { reload, sendEmailVerification } from 'firebase/auth';
 import { useTranslation } from 'react-i18next';
 import { call } from '../api';
 import { go } from '../router';
@@ -14,6 +15,28 @@ export function useNeedAccount() {
     void ask({ title: t('gates.shareNeedsAccount'), body: t('gates.shareNeedsAccountMsg'), ok: t('common.upgrade'), cancel: t('common.notNow') })
       .then((yes) => yes !== null && go('/settings'));
     return true;
+  };
+}
+
+/** Sends the link, or picks up that they already opened it. */
+export function useVerifyEmail() {
+  const { t } = useTranslation();
+  const { me, setVault } = useSession();
+  const { attempt, toast } = useDialogs();
+  return async () => {
+    const sent = await attempt(async () => {
+      // They may have opened the link already, in another tab or on the phone.
+      await reload(me.user);
+      if (me.user.emailVerified) {
+        await me.user.getIdToken(true);
+        // Loaded with the new token, so invites to this address show up.
+        setVault(await call('vault', {}));
+        return false;
+      }
+      await sendEmailVerification(me.user);
+      return true;
+    });
+    if (sent !== undefined) toast(t(sent ? 'web.verifySent' : 'web.verified'));
   };
 }
 

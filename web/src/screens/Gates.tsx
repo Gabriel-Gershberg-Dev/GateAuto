@@ -6,7 +6,7 @@ import { gatePath, go, sharePath } from '../router';
 import { distanceTo, gateName, useSession } from '../session';
 import { Button, LockedSwitch, useDialogs } from '../ui';
 import { call } from '../api';
-import { useAcceptInvite, useNeedAccount } from './actions';
+import { useAcceptInvite, useNeedAccount, useVerifyEmail } from './actions';
 import { Rings } from './SignIn';
 
 type Section = { list: WebList | null; gates: WebGate[] };
@@ -17,6 +17,7 @@ export function Gates({ current }: { current?: string }) {
   const { ask, attempt } = useDialogs();
   const needAccount = useNeedAccount();
   const accept = useAcceptInvite();
+  const verify = useVerifyEmail();
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const { gates, lists, incoming } = s.vault;
   const selecting = picked !== null;
@@ -135,6 +136,14 @@ export function Gates({ current }: { current?: string }) {
         </header>
       )}
 
+      {/* Invites sent to an address stay hidden until it is verified, so say so here. */}
+      {!selecting && !s.me.guest && s.me.email && !s.me.verified && (
+        <div className="notice">
+          <Icon name="mail" size={18} />
+          <span className="grow">{t('web.verifyNotice')}</span>
+          <button type="button" className="textlink" onClick={() => void verify()}>{t('web.verifyAction')}</button>
+        </div>
+      )}
       {!selecting && incoming.map((i) => (
         <div className="notice" key={i.code}>
           <span className="dot" />
