@@ -112,7 +112,57 @@ test('sharing: create, accept once, open, revoke', async () => {
   await db.doc(`invites/${code}`).update({ systemUnlinked: true });
   await assert.rejects(kid.open({ gateId: `share:${code}:G1` }), key('gates.shareDisabled'));
   v = await kid.remove({ gateIds: [`share:${code}:G1`] });
-  assert.equal(v.gates.length + v.systems.length, 0);
+  assert.equal(v.gates.length, 0);
+});
+
+test('an accepted gate is added to the phone, next to what is there', async () => {
+  await seed('sis');
+  const send = async (gateIds: string[]) => (await as('sis').inviteCreate({ gateIds })).code;
+  const col = async (uid: string, c: string) => (await db.collection(`users/${uid}/${c}`).get()).docs;
+
+  // Never used the app. Two codes with one login become one system, as in the app.
+  const neo = as('neo');
+  const first = await send(['G1']);
+  await neo.inviteAccept({ code: first });
+  await neo.inviteAccept({ code: await send(['G2']) });
+  const [sys, ...more] = await col('neo', 'systems');
+  assert.equal(more.length, 0);
+  assert.deepEqual(sys.get('allowedDeviceIds'), ['G1', 'G2']);
+  assert.equal((await db.doc(`users/neo/secrets/${sys.id}`).get()).get('phoneNumber'), secret.phoneNumber);
+  const rows = (await col('neo', 'gates')).map((g) => g.data()).sort((a, b) => a.sortIndex - b.sortIndex);
+  assert.deepEqual(rows.map((g) => [g.deviceId, g.systemId, g.enabled, g.sortIndex]), [['G1', sys.id, false, 0], ['G2', sys.id, false, 1]]);
+  let v = await neo.vault();
+  assert.deepEqual(v.gates.map((g) => g.source), ['phone', 'phone']);
+  assert.equal(v.systems.length, 1);
+  await neo.open({ gateId: `share:${first}:G1` });
+
+  // A running app saves its own list over ours: the site still has both gates.
+  for (const c of ['gates', 'systems', 'secrets']) await db.recursiveDelete(db.collection(`users/neo/${c}`));
+  v = await neo.vault();
+  assert.deepEqual(v.gates.map((g) => g.source), ['web', 'web']);
+
+  // Has gates of their own: every old document stays as it was.
+  await seed('ben');
+  await db.doc('users/ben/gates/G1').delete();
+  await db.doc('users/ben').set({ displayName: 'Ben' });
+  await db.doc('users/ben/secrets/s1').update({ phoneNumber: 972502222222 });
+  const old = JSON.parse(await dump('users/ben'));
+  await as('ben').inviteAccept({ code: await send(['G1']) });
+  const now = JSON.parse(await dump('users/ben'));
+  for (const path of Object.keys(old)) assert.deepEqual(now[path], old[path], path);
+  assert.equal(Object.keys(now).length, Object.keys(old).length + 3);
+
+  // Used the app, but nothing is saved here: its phone may hold gates we can't see.
+  await db.doc('users/old').set({ displayName: 'Old' });
+  assert.equal((await as('old').inviteAccept({ code: await send(['G1']) })).gates.length, 1);
+  assert.equal((await col('old', 'gates')).length, 0);
+
+  // Full list, and guests: the gate works on the site only.
+  for (let i = 0; i < 24; i++) await db.doc(`users/full/gates/X${i}`).set({ deviceId: `X${i}` });
+  await as('full').inviteAccept({ code: await send(['G1']) });
+  assert.equal((await col('full', 'gates')).length, 24);
+  await as('anon', { anonymous: true }).inviteAccept({ code: await send(['G1']) });
+  assert.equal((await col('anon', 'gates')).length, 0);
 });
 
 test('expired codes, wrong people and code guessing are refused', async () => {

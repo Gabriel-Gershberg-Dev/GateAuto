@@ -75,10 +75,17 @@ test('parses single and multi output devices', () => {
   );
 });
 
-test('the phone tree is only ever read', () => {
+test('the phone tree is only read, and only copyToPhone may add to it', () => {
   const src = readFileSync(new URL('../src/service.ts', import.meta.url), 'utf8');
-  const uses = src.split('\n').filter((l) => l.includes('this.phone()'));
+  const start = src.indexOf('private async copyToPhone');
+  const end = src.indexOf('\n  }\n', start);
+  assert.ok(start > 0 && end > start);
+  const copy = src.slice(start, end);
+  const uses = (src.slice(0, start) + src.slice(end)).split('\n').filter((l) => l.includes('this.phone()'));
   assert.equal(uses.length, 3);
   assert.ok(uses.every((l) => /\.get\(\),$/.test(l.trim())));
   assert.equal(src.match(/collection\('users'\)/g)?.length, 1);
+  // It adds documents, and only widens the device list of a shared login that is already there.
+  assert.ok(!/tx\.(set|delete)|batch/.test(copy));
+  assert.equal(copy.match(/tx\.update/g)?.length, 1);
 });

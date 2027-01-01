@@ -6,6 +6,9 @@ type Raw = Record<string, unknown>;
 
 export const MAX_WEB_SYSTEMS = 8;
 export const MAX_WEB_GATES = 48;
+/** Same limits as CLOUD_MAX_* in src/data/cloudVault.ts. */
+export const PHONE_MAX_GATES = 24;
+export const PHONE_MAX_SYSTEMS = 8;
 export const MIN_OPEN_GAP_MS = 2_000;
 export const MAX_OPENS_PER_MINUTE = 20;
 
@@ -52,6 +55,33 @@ export function gateFromDoc(id: string, d: Raw, source: WebGate['source']): WebG
     lastResult: textOrNull(d.lastResult, 200),
     shareDisabled: Boolean(d.shareDisabled),
     source,
+  };
+}
+
+/** A gate document in the exact shape of gateToCloud in src/data/cloudVault.ts, with Auto-open off. */
+export function phoneGateDoc(own: Raw, systemId: string, sortIndex: number): Raw {
+  const g = gateFromDoc(String(own.id), own, 'web');
+  return {
+    displayName: g.nameOverride || g.name,
+    deviceId: g.deviceId,
+    systemId,
+    origin: g.origin,
+    sharedInviteCode: g.sharedInviteCode,
+    sharedFromName: g.sharedFromName,
+    name: g.name,
+    nameOverride: g.nameOverride,
+    enabled: false,
+    lat: g.lat,
+    lng: g.lng,
+    radiusMeters: Math.min(150, Math.max(10, Math.round(g.radiusMeters))),
+    cooldownMs: Math.round(g.cooldownMs),
+    holdEnabled: g.holdEnabled,
+    holdMs: Math.round(g.holdMs),
+    bluetooth: { required: false, devices: [] },
+    lastOpenedAt: null,
+    lastResult: null,
+    shareDisabled: false,
+    sortIndex: Math.min(63, Math.max(0, sortIndex)),
   };
 }
 

@@ -10,7 +10,7 @@ import {
 } from '../../src/palgate/api';
 import type { PalGateCredentials } from '../../src/palgate/types';
 import { parseAccountExport } from '../../src/data/accountTransfer';
-import { normalizeAllowedDeviceIds } from '../../src/data/sharedCatalog';
+import { mergeAllowedDeviceIds, normalizeAllowedDeviceIds } from '../../src/data/sharedCatalog';
 import {
   bytesToInviteCode,
   canShareGate,
@@ -42,6 +42,9 @@ import {
   nextRate,
   numberIn,
   parseDevices,
+  PHONE_MAX_GATES,
+  PHONE_MAX_SYSTEMS,
+  phoneGateDoc,
   systemForGate,
   type RateState,
 } from './logic';
@@ -49,9 +52,12 @@ import type { GateOverlay, SystemRow, WebGate, WebList, WebSystem } from './type
 
 /**
  * Data rule for this file: the phone app owns `users/{uid}/**`. It rewrites that
- * tree with its own copy, so the web only READS it. Everything the web changes
- * goes to `webVault/{uid}/**`, which no client can read or write (firestore.rules
- * denies unknown paths). Invites are shared, and use the phone app's exact shape.
+ * tree with its own copy, so everything the web changes goes to
+ * `webVault/{uid}/**`, which no client can read or write (firestore.rules denies
+ * unknown paths). The one exception is copyToPhone: a shared gate accepted here is
+ * also ADDED to the phone's tree, which the app loads at its next start. It never
+ * changes or deletes a gate there, and the webVault copy stays, because a running
+ * app can still erase the new one. Invites use the phone app's exact shape.
  */
 type Data = Record<string, unknown>;
 export type Caller = { uid: string; email: string | null; name: string | null; anonymous: boolean };
@@ -133,9 +139,13 @@ export class WebService {
   async vault() {
     const [{ gates, systems, lists, hidden }, incoming] = await Promise.all([this.load(), this.incoming()]);
     const live = new Set(gates.map((g) => g.id));
+    // An accepted share has one login here and a copy on the phone. List it once.
+    const print = (x: SystemRow) => palgateFingerprint(x.credentials.phoneNumber, x.credentials.sessionToken);
+    const seen = new Set<string>();
+    const listed = systems.filter((x) => x.origin === 'linked' || (!seen.has(print(x)) && seen.add(print(x))));
     return {
       gates,
-      systems: systems.map(
+      systems: listed.map(
         (s): WebSystem => ({
           id: s.id,
           label: s.label,
@@ -488,6 +498,7 @@ export class WebService {
       });
     });
     const batch = this.db.batch();
+    const added: { pack: PalGateCredentials; label: string; gates: Data[] }[] = [];
     packs.forEach((pack, i) => {
       const mine = toAdd.filter((g) => g.credIndex === i);
       if (mine.length === 0 || !pack.sessionToken) return;
@@ -499,26 +510,26 @@ export class WebService {
         ...pack,
         updatedAt: FieldValue.serverTimestamp(),
       });
-      for (const g of mine) {
+      const rows = mine.map((g) => {
         const id = sharedGateId(code, g.deviceId);
-        batch.set(this.overlay(id), {
-          own: {
-            id,
-            deviceId: g.deviceId,
-            systemId,
-            origin: 'shared',
-            sharedInviteCode: code,
-            sharedFromName: String(data.fromName ?? '').slice(0, 80) || null,
-            name: g.nameOverride?.trim() || g.name || g.deviceId,
-            lat: g.lat,
-            lng: g.lng,
-            radiusMeters: g.radiusMeters,
-            cooldownMs: g.cooldownMs,
-            holdEnabled: g.holdEnabled,
-            holdMs: g.holdMs,
-          },
-        });
-      }
+        return {
+          id,
+          deviceId: g.deviceId,
+          systemId,
+          origin: 'shared',
+          sharedInviteCode: code,
+          sharedFromName: String(data.fromName ?? '').slice(0, 80) || null,
+          name: g.nameOverride?.trim() || g.name || g.deviceId,
+          lat: g.lat,
+          lng: g.lng,
+          radiusMeters: g.radiusMeters,
+          cooldownMs: g.cooldownMs,
+          holdEnabled: g.holdEnabled,
+          holdMs: g.holdMs,
+        };
+      });
+      rows.forEach((own) => batch.set(this.overlay(own.id), { own }));
+      added.push({ pack, label: mine[0].systemLabel || 'Shared', gates: rows });
     });
     // Accepting again brings back a gate that was hidden here.
     for (const g of alreadyHave) {
@@ -526,7 +537,58 @@ export class WebService {
       if (have) batch.set(this.overlay(have.id), { hidden: false }, { merge: true });
     }
     await batch.commit();
+    // The gates work here already, so a failed copy must not fail the accept.
+    await this.copyToPhone(added).catch((e) => console.error('phone copy failed', e?.message));
     return this.vault();
+  }
+
+  /** Adds accepted gates where the phone app reads them at its next start, like acceptInvite there. */
+  private async copyToPhone(added: { pack: PalGateCredentials; label: string; gates: Data[] }[]) {
+    // Guests' gates stay on their phone only.
+    if (this.me.anonymous || added.length === 0) return;
+    const [gatesCol, systemsCol, secretsCol] = ['gates', 'systems', 'secrets'].map((c) => this.phone().collection(c));
+    await this.db.runTransaction(async (tx) => {
+      const [profile, gates, systems, secrets] = await Promise.all([
+        tx.get(this.phone()), tx.get(gatesCol), tx.get(systemsCol), tx.get(secretsCol),
+      ]);
+      // The app was used but saved nothing here. Its phone may hold gates that never
+      // synced, and the app drops those as soon as it finds anything in the cloud.
+      if (profile.exists && gates.empty && systems.empty) return;
+      const have = new Set(gates.docs.map((g) => palGateDeviceKey({ id: g.id, deviceId: g.get('deviceId') })));
+      const known = secrets.docs.flatMap((d) => {
+        const c = credentialsFromDoc(d.data());
+        const system = systems.docs.find((x) => x.id === d.id);
+        return c && system ? [{ fp: palgateFingerprint(c.phoneNumber, c.sessionToken), system }] : [];
+      });
+      const fresh = added
+        .map((a) => ({ ...a, gates: a.gates.filter((g) => !have.has(String(g.deviceId))) }))
+        .filter((a) => a.gates.length > 0);
+      const plan = fresh.map((a) => {
+        const fp = palgateFingerprint(a.pack.phoneNumber, a.pack.sessionToken);
+        return { ...a, match: known.find((k) => k.fp === fp)?.system };
+      });
+      // Past its limits the app drops what comes last, which could be the person's own gate.
+      if (gates.size + plan.reduce((n, a) => n + a.gates.length, 0) > PHONE_MAX_GATES) return;
+      if (systems.size + plan.filter((a) => !a.match).length > PHONE_MAX_SYSTEMS) return;
+      const stamp = { createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() };
+      let sort = Math.max(-1, ...gates.docs.map((g) => Number(g.get('sortIndex')) || 0));
+      for (const { pack, label, match, gates: rows } of plan) {
+        const ids = normalizeAllowedDeviceIds(rows.map((g) => String(g.deviceId)));
+        const systemId = match?.id ?? `sys_${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`;
+        if (!match) {
+          tx.create(secretsCol.doc(systemId), { ...pack, ...stamp });
+          tx.create(systemsCol.doc(systemId), { label: label.slice(0, 80), origin: 'shared', allowedDeviceIds: ids, ...stamp });
+        } else if (match.get('origin') === 'shared') {
+          tx.update(match.ref, {
+            allowedDeviceIds: mergeAllowedDeviceIds(match.get('allowedDeviceIds'), ids),
+            updatedAt: stamp.updatedAt,
+          });
+        }
+        for (const g of rows) {
+          tx.create(gatesCol.doc(docId(String(g.id))), { ...phoneGateDoc(g, systemId, ++sort), ...stamp });
+        }
+      }
+    });
   }
 
   async inviteDecline(d: Data) {

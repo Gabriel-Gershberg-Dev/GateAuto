@@ -9,11 +9,13 @@ The app's gates, sharing and linking in a browser. Auto-open is shown but locked
 
 | Path (Firestore database `gateauto`) | Written by | Web |
 | --- | --- | --- |
-| `users/{uid}/**` | Phone app, which rewrites the whole tree | Reads only |
+| `users/{uid}/**` | Phone app, which rewrites the whole tree | Reads, and adds shared gates accepted on the web |
 | `webVault/{uid}/**` | The function only. `firestore.rules` denies clients | Names, order, lists, hidden gates, web-linked PalGate |
 | `invites`, `inviteCreds` | Both, in the same shape | Shared |
 
-Never write `users/{uid}` from the web: the phone would overwrite it, or lose its own data.
+Never change or delete anything in `users/{uid}` from the web: the phone would overwrite it, or lose its own data.
+`copyToPhone` in `functions/src/service.ts` only adds gates there. The app shows them at its next start. It skips guests, full
+lists, and accounts where the app was used but never saved anything, and `webVault` keeps its own copy.
 
 ## Run it on your computer
 
